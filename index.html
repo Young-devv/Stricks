@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stricks - Jeu Plateforme 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        neonBlue: '#00f7ff',
+                        neonPink: '#ff00c8',
+                        neonGreen: '#00ff9d',
+                        darkBg: '#0a0a1a',
+                        platform: '#1a1a2e',
+                        danger: '#ff3860',
+                        success: '#00d1b2'
+                    },
+                    boxShadow: {
+                        'neon-blue': '0 0 10px #00f7ff, 0 0 20px #00f7ff',
+                        'neon-pink': '0 0 10px #ff00c8, 0 0 20px #ff00c8',
+                        'neon-green': '0 0 10px #00ff9d, 0 0 20px #00ff9d'
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slow': 'bounce 2s infinite',
+                        'float': 'float 4s ease-in-out infinite'
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Exo+2:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Exo 2', sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 100%);
+            overflow: hidden;
+            color: white;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .platform {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border: 2px solid #00f7ff;
+            box-shadow: 0 0 10px #00f7ff;
+            border-radius: 8px;
+        }
+        
+        .platform-danger {
+            background: linear-gradient(135deg, #ff3860 0%, #ff1744 100%);
+            border: 2px solid #ff1744;
+            box-shadow: 0 0 10px #ff1744;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .platform-moving {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .player {
+            background: radial-gradient(circle, #00f7ff 0%, #00b4d8 100%);
+            border: 2px solid #00f7ff;
+            box-shadow: 0 0 15px #00f7ff;
+            border-radius: 50%;
+        }
+        
+        .trap {
+            color: #ff3860;
+            text-shadow: 0 0 10px #ff3860;
+            animation: pulse 1s infinite;
+        }
+        
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 10px #00f7ff, 0 0 20px #00f7ff;
+        }
+        
+        .level-icon {
+            transition: all 0.3s ease;
+        }
+        
+        .level-icon:hover {
+            transform: scale(1.1);
+            filter: brightness(1.2);
+        }
+        
+        .level-icon.locked {
+            opacity: 0.5;
+            filter: grayscale(100%);
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00f7ff, #00b4d8);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .glow-button {
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(0, 247, 255, 0.5);
+        }
+        
+        .glow-button:hover {
+            box-shadow: 0 0 20px #00f7ff, 0 0 30px #00b4d8;
+            transform: translateY(-2px);
+        }
+        
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        
+        .background-element {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.1;
+            z-index: -1;
+        }
+        
+        /* Responsive pour mobile */
+        @media (max-width: 768px) {
+            .game-container {
+                height: 100dvh;
+            }
+            #gameCanvas {
+                height: 100dvh !important;
+                width: 100vw !important;
+            }
+            .absolute, .fixed {
+                font-size: 0.95rem;
+            }
+            .progress-bar {
+                height: 6px;
+            }
+            .glow-button, button {
+                font-size: 1rem !important;
+                padding: 0.7em 1.2em !important;
+            }
+        }
+        /* Contrôles tactiles */
+        .touch-controls {
+            position: absolute;
+            bottom: 2.5rem;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .touch-btn {
+            pointer-events: auto;
+            background: rgba(10,10,26,0.7);
+            border: 2px solid #00f7ff;
+            color: #00f7ff;
+            border-radius: 50%;
+            width: 64px;
+            height: 64px;
+            margin: 0 1vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            box-shadow: 0 0 10px #00f7ff44;
+            transition: background 0.2s;
+            user-select: none;
+            touch-action: none;
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: #00f7ff33;
+            color: #fff;
+        }
+        @media (min-width: 769px) {
+            .touch-controls { display: none !important; }
+        }
+
+        /* Scroll horizontal pour la sélection des niveaux */
+        #levelSelect .level-grid-scroll {
+            display: flex;
+            flex-direction: row;
+            gap: 1.5rem;
+            overflow-x: auto;
+            padding-bottom: 1.5rem;
+            scrollbar-width: thin;
+            scrollbar-color: #00f7ff #1a1a2e;
+        }
+        #levelSelect .level-grid-scroll::-webkit-scrollbar {
+            height: 10px;
+        }
+        #levelSelect .level-grid-scroll::-webkit-scrollbar-thumb {
+            background: #00f7ff;
+            border-radius: 6px;
+        }
+        #levelSelect .level-grid-scroll::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+        @media (max-width: 900px) {
+            #levelSelect .level-grid-scroll {
+                gap: 1rem;
+            }
+            #levelSelect .level-icon {
+                min-width: 90px;
+                max-width: 110px;
+                padding: 1.2rem 0.5rem;
+            }
+        }
+        /* Lignes néon entre niveaux */
+        .neon-line {
+            position: absolute;
+            height: 4px;
+            background: linear-gradient(90deg, #00f7ff, #00b4d8);
+            box-shadow: 0 0 12px #00f7ff, 0 0 24px #00b4d8;
+            z-index: 2;
+            border-radius: 2px;
+            pointer-events: none;
+            transition: background 0.3s;
+        }
+    </style>
+</head>
+<body class="m-0 p-0">
+    <div class="game-container">
+        <!-- Écran de chargement -->
+        <div id="loadingScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-darkBg z-50">
+            <div class="text-4xl neon-text mb-8 animate-pulse">STRICKS</div>
+            <div class="w-64 h-2 bg-gray-700 rounded-full mb-4">
+                <div id="loadingBar" class="h-full bg-neonBlue rounded-full w-0 transition-all duration-300"></div>
+            </div>
+            <p class="text-neonBlue">Chargement des niveaux...</p>
+        </div>
+        
+        <!-- Menu principal -->
+        <div id="mainMenu" class="absolute inset-0 flex flex-col items-center justify-center bg-darkBg z-40 hidden">
+            <h1 class="text-5xl md:text-7xl neon-text mb-12 font-bold tracking-wider">STRICKS</h1>
+            
+            <div class="flex flex-col md:flex-row gap-8 mb-12">
+                <button id="playButton" class="glow-button px-8 py-4 bg-neonBlue text-darkBg font-bold rounded-lg text-xl hover:bg-neonPink transition-all">
+                    <i class="fas fa-play mr-2"></i>JOUER
+                </button>
+                <button id="levelsButton" class="glow-button px-8 py-4 bg-neonPink text-darkBg font-bold rounded-lg text-xl hover:bg-neonBlue transition-all">
+                    <i class="fas fa-map mr-2"></i>NIVEAUX
+                </button>
+            </div>
+            
+            <div class="w-64 mb-8">
+                <div class="flex justify-between text-neonBlue mb-2">
+                    <span>Progression</span>
+                    <span id="progressText">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill w-0"></div>
+                </div>
+            </div>
+            
+            <div class="flex gap-4 mt-8">
+                <div class="w-3 h-3 rounded-full bg-neonBlue animate-pulse"></div>
+                <div class="w-3 h-3 rounded-full bg-neonPink animate-pulse delay-100"></div>
+                <div class="w-3 h-3 rounded-full bg-neonGreen animate-pulse delay-200"></div>
+            </div>
+        </div>
+        
+        <!-- Sélection des niveaux -->
+        <div id="levelSelect" class="absolute inset-0 flex flex-col items-center justify-center bg-darkBg z-40 hidden p-4">
+            <h2 class="text-4xl neon-text mb-8">SÉLECTION DES NIVEAUX</h2>
+            <div style="position:relative;width:100%;max-width:1200px;">
+                <div class="level-grid-scroll" style="position:relative;min-height:170px;"></div>
+                <!-- Les lignes néon seront ajoutées dynamiquement ici -->
+            </div>
+            <button id="backToMenu" class="mt-10 px-6 py-3 bg-gray-800 text-neonBlue rounded-lg hover:bg-gray-700 transition-colors">
+                <i class="fas fa-arrow-left mr-2"></i>RETOUR AU MENU
+            </button>
+        </div>
+        
+        <!-- Interface de jeu -->
+        <div id="gameUI" class="absolute inset-0 z-30 hidden">
+            <div class="absolute top-4 left-4 right-4 flex justify-between items-center">
+                <div class="flex items-center gap-4">
+                    <div class="bg-darkBg bg-opacity-70 px-4 py-2 rounded-lg">
+                        <span class="text-neonBlue font-bold">NIVEAU:</span>
+                        <span id="levelDisplay" class="ml-2">1</span>
+                    </div>
+                    
+                    <div class="bg-darkBg bg-opacity-70 px-4 py-2 rounded-lg">
+                        <span class="text-neonBlue font-bold">SCORE:</span>
+                        <span id="scoreDisplay" class="ml-2">0</span>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3">
+                    <button id="pauseButton" class="w-10 h-10 bg-darkBg bg-opacity-70 rounded-full flex items-center justify-center hover:bg-neonBlue transition-colors">
+                        <i class="fas fa-pause text-neonBlue"></i>
+                    </button>
+                    <button id="resetButton" class="w-10 h-10 bg-darkBg bg-opacity-70 rounded-full flex items-center justify-center hover:bg-neonPink transition-colors">
+                        <i class="fas fa-redo text-neonPink"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="absolute bottom-4 left-4 right-4">
+                <div class="flex justify-between items-center">
+                    <div class="bg-darkBg bg-opacity-70 px-4 py-2 rounded-lg">
+                        <span class="text-neonBlue font-bold">VIES:</span>
+                        <span id="livesDisplay" class="ml-2">3</span>
+                    </div>
+                    
+                    <div class="bg-darkBg bg-opacity-70 px-4 py-2 rounded-lg">
+                        <span class="text-neonBlue font-bold">DISTANCE:</span>
+                        <span id="distanceDisplay" class="ml-2">0m</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Écran de pause -->
+        <div id="pauseScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-darkBg bg-opacity-90 z-40 hidden">
+            <h2 class="text-4xl neon-text mb-8">PAUSE</h2>
+            
+            <div class="flex flex-col gap-4">
+                <button id="resumeButton" class="glow-button px-8 py-3 bg-neonBlue text-darkBg font-bold rounded-lg text-xl hover:bg-neonGreen transition-all">
+                    <i class="fas fa-play mr-2"></i>REPRENDRE
+                </button>
+                <button id="restartButton" class="px-8 py-3 bg-gray-800 text-neonBlue font-bold rounded-lg text-xl hover:bg-gray-700 transition-colors">
+                    <i class="fas fa-redo mr-2"></i>RECOMMENCER
+                </button>
+                <button id="menuButton" class="px-8 py-3 bg-gray-800 text-neonPink font-bold rounded-lg text-xl hover:bg-gray-700 transition-colors">
+                    <i class="fas fa-home mr-2"></i>MENU PRINCIPAL
+                </button>
+            </div>
+        </div>
+        
+        <!-- Écran de fin de niveau -->
+        <div id="endScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-darkBg bg-opacity-95 z-40 hidden">
+            <div id="resultIcon" class="text-6xl mb-6"></div>
+            <h2 id="resultText" class="text-4xl neon-text mb-8"></h2>
+            
+            <div class="bg-darkBg bg-opacity-70 p-6 rounded-xl mb-8 w-full max-w-md">
+                <div class="flex justify-between mb-2">
+                    <span>Score:</span>
+                    <span id="finalScore">0</span>
+                </div>
+                <div class="flex justify-between mb-2">
+                    <span>Distance:</span>
+                    <span id="finalDistance">0m</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Vies restantes:</span>
+                    <span id="finalLives">3</span>
+                </div>
+            </div>
+            
+            <div class="flex gap-4">
+                <button id="replayButton" class="glow-button px-6 py-3 bg-neonBlue text-darkBg font-bold rounded-lg hover:bg-neonGreen transition-all">
+                    <i class="fas fa-redo mr-2"></i>REJOUER
+                </button>
+                <button id="nextLevelButton" class="glow-button px-6 py-3 bg-neonPink text-darkBg font-bold rounded-lg hover:bg-neonBlue transition-all">
+                    <i class="fas fa-arrow-right mr-2"></i>NIVEAU SUIVANT
+                </button>
+                <button id="menuEndButton" class="px-6 py-3 bg-gray-800 text-neonBlue font-bold rounded-lg hover:bg-gray-700 transition-colors">
+                    <i class="fas fa-home mr-2"></i>MENU
+                </button>
+            </div>
+        </div>
+        
+        <!-- Contrôles tactiles pour mobile -->
+        <div class="touch-controls" id="touchControls" style="display:none;">
+            <div style="flex:1;display:flex;justify-content:flex-start;">
+                <button class="touch-btn" id="touchLeft" aria-label="Gauche"><i class="fas fa-arrow-left"></i></button>
+            </div>
+            <div style="flex:1;display:flex;justify-content:center;">
+                <button class="touch-btn" id="touchJump" aria-label="Saut"><i class="fas fa-arrow-up"></i></button>
+            </div>
+            <div style="flex:1;display:flex;justify-content:flex-end;">
+                <button class="touch-btn" id="touchRight" aria-label="Droite"><i class="fas fa-arrow-right"></i></button>
+            </div>
+        </div>
+
+        <!-- Canvas de jeu -->
+        <canvas id="gameCanvas" class="game-canvas"></canvas>
+    </div>
+
+    <script>
+        // États du jeu
+        const gameState = {
+            currentScreen: 'loading',
+            currentLevel: 1,
+            lives: 3,
+            score: 0,
+            distance: 0,
+            isPaused: false,
+            unlockedLevels: [1],
+            totalLevels: 53,
+            player: {
+                x: 100,
+                y: 300,
+                radius: 20,
+                velocityX: 0,
+                velocityY: 0,
+                onGround: false
+            },
+            platforms: [],
+            traps: [],
+            decorations: [],
+            camera: {
+                x: 0,
+                y: 0
+            },
+            keys: {},
+            particles: [],
+            flashEffect: {
+                active: false,
+                intensity: 0,
+                duration: 0
+            }
+        };
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Ajuster la taille du canvas
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            
+            // Simuler le chargement
+            simulateLoading();
+            
+            // Initialiser les événements
+            setupEventListeners();
+            
+            // Créer les éléments de fond
+            createBackgroundElements();
+            
+            setupTouchControls();
+        });
+
+        // Simuler le chargement
+        function simulateLoading() {
+            const loadingBar = document.getElementById('loadingBar');
+            let progress = 0;
+            
+            const interval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').classList.add('hidden');
+                        showScreen('mainMenu');
+                        loadProgress();
+                    }, 500);
+                }
+                loadingBar.style.width = `${progress}%`;
+            }, 100);
+        }
+
+        // Afficher un écran
+        function showScreen(screenName) {
+            // Cacher tous les écrans
+            document.querySelectorAll('.game-container > div').forEach(el => {
+                if (el.id !== 'gameCanvas') {
+                    el.classList.add('hidden');
+                }
+            });
+            
+            // Afficher l'écran demandé
+            document.getElementById(screenName).classList.remove('hidden');
+            gameState.currentScreen = screenName;
+        }
+
+        // Charger la progression
+        function loadProgress() {
+            const saved = localStorage.getItem('stricksProgress');
+            if (saved) {
+                const progress = JSON.parse(saved);
+                gameState.unlockedLevels = progress.unlockedLevels || [1];
+                gameState.currentLevel = progress.currentLevel || 1;
+                gameState.lives = progress.lives !== undefined ? progress.lives : 3;
+                gameState.score = progress.score || 0;
+                gameState.player.x = progress.playerX || 100;
+                gameState.player.y = progress.playerY || 300;
+            }
+            updateProgressDisplay();
+        }
+
+        // Sauvegarder la progression
+        function saveProgress() {
+            const progress = {
+                unlockedLevels: gameState.unlockedLevels,
+                currentLevel: gameState.currentLevel,
+                lives: gameState.lives,
+                score: gameState.score,
+                playerX: gameState.player.x,
+                playerY: gameState.player.y
+            };
+            localStorage.setItem('stricksProgress', JSON.stringify(progress));
+        }
+
+        // Mettre à jour l'affichage de la progression
+        function updateProgressDisplay() {
+            const progress = (gameState.unlockedLevels.length / gameState.totalLevels) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            document.getElementById('progressText').textContent = `${Math.round(progress)}%`;
+        }
+
+        // Configurer les événements
+        function setupEventListeners() {
+            // Boutons du menu principal
+            document.getElementById('playButton').addEventListener('click', () => {
+                startGame(gameState.currentLevel);
+            });
+            
+            document.getElementById('levelsButton').addEventListener('click', () => {
+                showScreen('levelSelect');
+                generateLevelIcons();
+            });
+            
+            // Boutons de sélection des niveaux
+            document.getElementById('backToMenu').addEventListener('click', () => {
+                showScreen('mainMenu');
+            });
+            
+            // Interface de jeu
+            document.getElementById('pauseButton').addEventListener('click', () => {
+                togglePause();
+            });
+            
+            document.getElementById('resetButton').addEventListener('click', () => {
+                resetLevel();
+            });
+            
+            // Écran de pause
+            document.getElementById('resumeButton').addEventListener('click', () => {
+                togglePause();
+            });
+            
+            document.getElementById('restartButton').addEventListener('click', () => {
+                startGame(gameState.currentLevel);
+            });
+            
+            document.getElementById('menuButton').addEventListener('click', () => {
+                showScreen('mainMenu');
+            });
+            
+            // Écran de fin
+            document.getElementById('replayButton').addEventListener('click', () => {
+                startGame(gameState.currentLevel);
+            });
+            
+            document.getElementById('nextLevelButton').addEventListener('click', () => {
+                if (gameState.currentLevel < gameState.totalLevels) {
+                    gameState.currentLevel++;
+                    startGame(gameState.currentLevel);
+                } else {
+                    showScreen('mainMenu');
+                }
+            });
+            
+            document.getElementById('menuEndButton').addEventListener('click', () => {
+                showScreen('mainMenu');
+            });
+            
+            // Contrôles clavier
+            document.addEventListener('keydown', (e) => {
+                gameState.keys[e.key] = true;
+                
+                // Pause avec Espace
+                if (e.key === ' ' && gameState.currentScreen === 'gameUI') {
+                    e.preventDefault();
+                    togglePause();
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                gameState.keys[e.key] = false;
+            });
+        }
+
+        // Contrôles tactiles pour mobile (correction : mouvement continu tant que pressé)
+        function setupTouchControls() {
+            const isMobile = /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|WPDesktop/i.test(navigator.userAgent) || window.innerWidth < 769;
+            const touchControls = document.getElementById('touchControls');
+            if (isMobile) {
+                touchControls.style.display = 'flex';
+            } else {
+                touchControls.style.display = 'none';
+            }
+            // Mapping des boutons tactiles vers gameState.keys
+            const btnLeft = document.getElementById('touchLeft');
+            const btnRight = document.getElementById('touchRight');
+            const btnJump = document.getElementById('touchJump');
+
+            // Pour éviter stuck, on gère le mouvement via touchstart/touchend sur le bouton ET sur le document
+            function bindTouch(btn, key) {
+                let touchId = null;
+                btn.addEventListener('touchstart', e => {
+                    e.preventDefault();
+                    if (e.changedTouches.length > 0) {
+                        touchId = e.changedTouches[0].identifier;
+                        gameState.keys[key] = true;
+                        btn.classList.add('active');
+                    }
+                }, {passive:false});
+                btn.addEventListener('touchend', e => {
+                    e.preventDefault();
+                    gameState.keys[key] = false;
+                    btn.classList.remove('active');
+                    touchId = null;
+                }, {passive:false});
+                btn.addEventListener('touchcancel', e => {
+                    gameState.keys[key] = false;
+                    btn.classList.remove('active');
+                    touchId = null;
+                }, {passive:false});
+                // Sécurité : si le doigt quitte le bouton
+                btn.addEventListener('mouseleave', () => {
+                    gameState.keys[key] = false;
+                    btn.classList.remove('active');
+                    touchId = null;
+                });
+                // Si le doigt quitte l'écran (global)
+                document.addEventListener('touchend', function(e) {
+                    if (touchId !== null) {
+                        for (let t of e.changedTouches) {
+                            if (t.identifier === touchId) {
+                                gameState.keys[key] = false;
+                                btn.classList.remove('active');
+                                touchId = null;
+                            }
+                        }
+                    }
+                }, {passive:false});
+            }
+            bindTouch(btnLeft, 'ArrowLeft');
+            bindTouch(btnRight, 'ArrowRight');
+            // Pour le saut, on ne garde la touche que brièvement
+            btnJump.addEventListener('touchstart', e => {
+                e.preventDefault();
+                gameState.keys[' '] = true;
+                btnJump.classList.add('active');
+                setTimeout(() => {
+                    gameState.keys[' '] = false;
+                    btnJump.classList.remove('active');
+                }, 180);
+            }, {passive:false});
+
+            // --- Support tactile direct (swipe/tap sur le canvas) ---
+            const canvas = document.getElementById('gameCanvas');
+            let touchStartX = null;
+            let touchStartY = null;
+            let moved = false;
+
+            canvas.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    moved = false;
+                }
+            }, {passive:false});
+
+            canvas.addEventListener('touchmove', function(e) {
+                if (e.touches.length === 1 && touchStartX !== null) {
+                    const dx = e.touches[0].clientX - touchStartX;
+                    const dy = e.touches[0].clientY - touchStartY;
+                    moved = Math.abs(dx) > 10 || Math.abs(dy) > 10;
+                    // Swipe gauche/droite pour déplacement
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        if (dx < -20) {
+                            gameState.keys['ArrowLeft'] = true;
+                            gameState.keys['ArrowRight'] = false;
+                        } else if (dx > 20) {
+                            gameState.keys['ArrowRight'] = true;
+                            gameState.keys['ArrowLeft'] = false;
+                        }
+                    }
+                }
+            }, {passive:false});
+
+            canvas.addEventListener('touchend', function(e) {
+                // Tap court = saut
+                if (!moved && touchStartX !== null) {
+                    gameState.keys[' '] = true;
+                    setTimeout(() => { gameState.keys[' '] = false; }, 120);
+                }
+                // Arrêt du déplacement après swipe
+                gameState.keys['ArrowLeft'] = false;
+                gameState.keys['ArrowRight'] = false;
+                touchStartX = null;
+                touchStartY = null;
+                moved = false;
+            }, {passive:false});
+        }
+
+        // Générer les icônes de niveaux + scroll + lignes néon
+        function generateLevelIcons() {
+            const container = document.querySelector('#levelSelect .level-grid-scroll');
+            container.innerHTML = '';
+            // Supprimer les anciennes lignes néon
+            document.querySelectorAll('#levelSelect .neon-line').forEach(e => e.remove());
+
+            // Générer les icônes
+            const iconRefs = [];
+            for (let i = 1; i <= gameState.totalLevels; i++) {
+                const isUnlocked = gameState.unlockedLevels.includes(i);
+                const isCompleted = gameState.unlockedLevels.includes(i+1); // Terminé si le suivant est débloqué
+                const levelElement = document.createElement('div');
+                levelElement.className = `level-icon flex flex-col items-center justify-center p-6 rounded-xl cursor-pointer transition-all relative ${isUnlocked ? 'bg-darkBg hover:bg-opacity-70' : 'locked'}`;
+                levelElement.style.position = 'relative';
+                levelElement.innerHTML = `
+                    <div class="w-16 h-16 rounded-full flex items-center justify-center mb-3 ${isUnlocked ? 'bg-neonBlue' : 'bg-gray-700'}">
+                        ${isUnlocked ? `<i class="fas fa-${i <= 3 ? 'star' : i <= 6 ? 'bolt' : i <= 10 ? 'crown' : i <= 20 ? 'gem' : i <= 35 ? 'rocket' : 'mountain'} text-xl"></i>` : '<i class="fas fa-lock"></i>'}
+                    </div>
+                    <span class="font-bold ${isUnlocked ? 'text-neonBlue' : 'text-gray-500'}">NIVEAU ${i}</span>
+                `;
+                if (isUnlocked) {
+                    levelElement.addEventListener('click', () => {
+                        startGame(i);
+                    });
+                }
+                // Pour la ligne néon, on garde la ref
+                iconRefs.push({el: levelElement, completed: isCompleted});
+                container.appendChild(levelElement);
+            }
+
+            // Après affichage, dessiner les lignes néon entre niveaux terminés
+            setTimeout(() => {
+                drawNeonLinesBetweenLevels(iconRefs, container);
+            }, 50);
+        }
+
+        // Ajoute des lignes néon entre les niveaux terminés
+        function drawNeonLinesBetweenLevels(iconRefs, container) {
+            // On relie chaque niveau terminé à son suivant terminé
+            for (let i = 0; i < iconRefs.length - 1; i++) {
+                if (iconRefs[i].completed) {
+                    const el1 = iconRefs[i].el;
+                    const el2 = iconRefs[i+1].el;
+                    // Calculer la position absolue des centres
+                    const rect1 = el1.getBoundingClientRect();
+                    const rect2 = el2.getBoundingClientRect();
+                    const parentRect = container.getBoundingClientRect();
+                    // Centre bas du premier, centre haut du second
+                    const x1 = rect1.left + rect1.width/2 - parentRect.left + container.scrollLeft;
+                    const y1 = rect1.top + rect1.height/2 - parentRect.top;
+                    const x2 = rect2.left + rect2.width/2 - parentRect.left + container.scrollLeft;
+                    const y2 = rect2.top + rect2.height/2 - parentRect.top;
+                    // Créer la ligne
+                    const line = document.createElement('div');
+                    line.className = 'neon-line';
+                    const dx = x2 - x1;
+                    const dy = y2 - y1;
+                    const length = Math.sqrt(dx*dx + dy*dy);
+                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                    line.style.width = length + 'px';
+                    line.style.left = x1 + 'px';
+                    line.style.top = (y1 - 2) + 'px';
+                    line.style.transform = `rotate(${angle}deg)`;
+                    container.parentElement.appendChild(line);
+                }
+            }
+        }
+
+        // Démarrer le jeu
+        function startGame(level) {
+            gameState.currentLevel = level;
+            gameState.lives = 3;
+            gameState.score = 0;
+            gameState.distance = 0;
+            gameState.isPaused = false;
+            
+            // Débloquer le niveau suivant
+            const nextLevel = level + 1;
+            if (nextLevel <= gameState.totalLevels && !gameState.unlockedLevels.includes(nextLevel)) {
+                gameState.unlockedLevels.push(nextLevel);
+                saveProgress();
+                updateProgressDisplay();
+            }
+            
+            // Initialiser le niveau
+            initializeLevel(level);
+            
+            // Afficher l'interface de jeu
+            showScreen('gameUI');
+            updateGameUI();
+            
+            // Démarrer la boucle de jeu
+            gameLoop();
+        }
+
+        // Initialiser un niveau
+        function initializeLevel(level) {
+            // Réinitialiser le joueur (sauf lors du chargement de la progression)
+            if (level === gameState.currentLevel) {
+                gameState.player.x = 100;
+                gameState.player.y = 300;
+            }
+            gameState.player.velocityX = 0;
+            gameState.player.velocityY = 0;
+            gameState.player.onGround = false;
+            
+            // Réinitialiser la caméra
+            gameState.camera.x = 0;
+            gameState.camera.y = 0;
+            
+            // Créer les plateformes selon le niveau
+            gameState.platforms = [];
+            gameState.traps = [];
+            gameState.decorations = [];
+            
+            // Niveau 1 - Introduction (étendu)
+            if (level === 1) {
+                // Plateformes statiques étendues
+                for (let i = 0; i < 30; i++) {
+                    gameState.platforms.push({
+                        x: i * 250,
+                        y: 400,
+                        width: 200,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Plateformes en hauteur
+                for (let i = 0; i < 15; i++) {
+                    gameState.platforms.push({
+                        x: 300 + i * 400,
+                        y: 250 - i * 10,
+                        width: 150,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Chemins alternatifs
+                for (let i = 0; i < 10; i++) {
+                    gameState.platforms.push({
+                        x: 1000 + i * 300,
+                        y: 300,
+                        width: 100,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Pièges à pics
+                for (let i = 0; i < 20; i++) {
+                    if (i % 3 === 0) { // Espacer les pièges
+                        gameState.traps.push({
+                            x: 500 + i * 300,
+                            y: 380,
+                            width: 30,
+                            height: 20,
+                            type: 'spike'
+                        });
+                    }
+                }
+                
+                // Décorations animées
+                for (let i = 0; i < 50; i++) {
+                    gameState.decorations.push({
+                        x: i * 150,
+                        y: 100 + Math.sin(i) * 50,
+                        type: 'floating',
+                        size: Math.random() * 20 + 10,
+                        speed: Math.random() * 2 + 1,
+                        offset: Math.random() * Math.PI * 2
+                    });
+                }
+                
+                // Zone de fin
+                gameState.platforms.push({x: 7000, y: 350, width: 200, height: 20, type: 'finish'});
+            } 
+            // Niveau 2 - Plateformes mobiles (étendu)
+            else if (level === 2) {
+                // Plateformes statiques étendues
+                for (let i = 0; i < 40; i++) {
+                    gameState.platforms.push({
+                        x: i * 200,
+                        y: 450,
+                        width: 180,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Plateformes mobiles multiples
+                for (let i = 0; i < 15; i++) {
+                    gameState.platforms.push({
+                        x: 400 + i * 500, 
+                        y: 300 + (i % 3) * 100, 
+                        width: 120, 
+                        height: 20, 
+                        type: 'moving',
+                        startX: 400 + i * 500,
+                        endX: 700 + i * 500,
+                        speed: 2 + (i % 3),
+                        direction: i % 2 === 0 ? 1 : -1
+                    });
+                }
+                
+                // Chemins alternatifs en hauteur
+                for (let i = 0; i < 20; i++) {
+                    gameState.platforms.push({
+                        x: 800 + i * 400,
+                        y: 200,
+                        width: 100,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Pièges à pics multiples
+                for (let i = 0; i < 30; i++) {
+                    if (i % 2 === 0) {
+                        gameState.traps.push({
+                            x: 600 + i * 250,
+                            y: 430,
+                            width: 30,
+                            height: 20,
+                            type: 'spike'
+                        });
+                    }
+                }
+                
+                // Décorations animées
+                for (let i = 0; i < 70; i++) {
+                    gameState.decorations.push({
+                        x: i * 120,
+                        y: 80 + Math.cos(i * 0.5) * 40,
+                        type: 'floating',
+                        size: Math.random() * 25 + 15,
+                        speed: Math.random() * 3 + 1,
+                        offset: Math.random() * Math.PI * 2
+                    });
+                }
+                
+                // Zone de fin
+                gameState.platforms.push({x: 9000, y: 350, width: 200, height: 20, type: 'finish'});
+            } 
+            // Niveau 3 - Pièges complexes (étendu)
+            else {
+                // Plateformes statiques étendues
+                for (let i = 0; i < 50; i++) {
+                    gameState.platforms.push({
+                        x: i * 180,
+                        y: 400 + (i % 5) * 20,
+                        width: 150,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Plateformes mobiles complexes
+                for (let i = 0; i < 20; i++) {
+                    gameState.platforms.push({
+                        x: 500 + i * 400, 
+                        y: 250 + (i % 4) * 50, 
+                        width: 100, 
+                        height: 20, 
+                        type: 'moving',
+                        startX: 500 + i * 400,
+                        endX: 800 + i * 400,
+                        speed: 3 + (i % 2),
+                        direction: i % 3 === 0 ? 1 : -1
+                    });
+                }
+                
+                // Plateformes dangereuses
+                for (let i = 0; i < 25; i++) {
+                    if (i % 4 === 0) {
+                        gameState.platforms.push({
+                            x: 900 + i * 350, 
+                            y: 350, 
+                            width: 120, 
+                            height: 20, 
+                            type: 'danger'
+                        });
+                    }
+                }
+                
+                // Pièges à pics multiples et variés
+                for (let i = 0; i < 40; i++) {
+                    gameState.traps.push({
+                        x: 800 + i * 200,
+                        y: 380,
+                        width: 30,
+                        height: 20,
+                        type: 'spike'
+                    });
+                }
+                
+                // Chemins alternatifs
+                for (let i = 0; i < 15; i++) {
+                    gameState.platforms.push({
+                        x: 1500 + i * 600,
+                        y: 250,
+                        width: 100,
+                        height: 20,
+                        type: 'static'
+                    });
+                }
+                
+                // Décorations animées
+                for (let i = 0; i < 100; i++) {
+                    gameState.decorations.push({
+                        x: i * 100,
+                        y: 100 + Math.sin(i * 0.3) * 60,
+                        type: 'floating',
+                        size: Math.random() * 30 + 20,
+                        speed: Math.random() * 4 + 2,
+                        offset: Math.random() * Math.PI * 2
+                    });
+                }
+                
+                // Zone de fin
+                gameState.platforms.push({x: 12000, y: 350, width: 200, height: 20, type: 'finish'});
+            }
+        }
+
+        // Boucle de jeu principale
+        function gameLoop() {
+            if (gameState.currentScreen !== 'gameUI' || gameState.isPaused) return;
+            
+            update();
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Mise à jour du jeu
+        function update() {
+            // Mise à jour du joueur
+            updatePlayer();
+            
+            // Mise à jour des plateformes mobiles
+            updatePlatforms();
+            
+            // Mise à jour des décorations
+            updateDecorations();
+            
+            // Mise à jour de la caméra
+            updateCamera();
+            
+            // Mise à jour de l'interface
+            updateGameUI();
+            
+            // Mise à jour des effets visuels
+            updateVisualEffects();
+            
+            // Vérifier la victoire/défaite
+            checkGameStatus();
+        }
+
+        // Mise à jour du joueur
+        function updatePlayer() {
+            const player = gameState.player;
+            
+            // Appliquer la gravité
+            player.velocityY += 0.5;
+            
+            // Contrôles
+            if (gameState.keys['ArrowLeft'] || gameState.keys['a'] || gameState.keys['A']) {
+                player.velocityX = Math.max(player.velocityX - 0.5, -8);
+            } else if (gameState.keys['ArrowRight'] || gameState.keys['d'] || gameState.keys['D']) {
+                player.velocityX = Math.min(player.velocityX + 0.5, 8);
+            } else {
+                // Friction
+                player.velocityX *= 0.9;
+                if (Math.abs(player.velocityX) < 0.1) player.velocityX = 0;
+            }
+            
+            // Saut
+            if ((gameState.keys['ArrowUp'] || gameState.keys['w'] || gameState.keys['W'] || gameState.keys[' ']) && player.onGround) {
+                player.velocityY = -15;
+                player.onGround = false;
+                createParticles(player.x, player.y + player.radius, 10, '#00f7ff');
+            }
+            
+            // Mise à jour de la position
+            player.x += player.velocityX;
+            player.y += player.velocityY;
+            
+            // Collision avec les plateformes
+            player.onGround = false;
+            for (const platform of gameState.platforms) {
+                if (checkCollision(player, platform)) {
+                    // Collision depuis le haut
+                    if (player.velocityY > 0 && player.y < platform.y) {
+                        player.y = platform.y - player.radius;
+                        player.velocityY = 0;
+                        player.onGround = true;
+                        
+                        // Si c'est une plateforme dangereuse
+                        if (platform.type === 'danger') {
+                            loseLife();
+                        }
+                        
+                        // Si c'est la zone de fin
+                        if (platform.type === 'finish') {
+                            winLevel();
+                        }
+                    }
+                    // Collision depuis le bas
+                    else if (player.velocityY < 0 && player.y > platform.y) {
+                        player.y = platform.y + platform.height + player.radius;
+                        player.velocityY = 0;
+                    }
+                    // Collision depuis la gauche
+                    else if (player.velocityX > 0 && player.x < platform.x) {
+                        player.x = platform.x - player.radius;
+                        player.velocityX = 0;
+                    }
+                    // Collision depuis la droite
+                    else if (player.velocityX < 0 && player.x > platform.x + platform.width) {
+                        player.x = platform.x + platform.width + player.radius;
+                        player.velocityX = 0;
+                    }
+                }
+            }
+            
+            // Collision avec les pièges
+            for (const trap of gameState.traps) {
+                if (checkCollision(player, trap)) {
+                    activateFlashEffect();
+                    loseLife();
+                    break;
+                }
+            }
+            
+            // Tomber dans le vide
+            if (player.y > 600) {
+                loseLife();
+            }
+            
+            // Mise à jour de la distance
+            gameState.distance = Math.max(gameState.distance, player.x - 100);
+        }
+
+        // Mise à jour des plateformes mobiles
+        function updatePlatforms() {
+            for (const platform of gameState.platforms) {
+                if (platform.type === 'moving') {
+                    platform.x += platform.speed * platform.direction;
+                    
+                    if (platform.x <= platform.startX || platform.x >= platform.endX) {
+                        platform.direction *= -1;
+                    }
+                }
+            }
+        }
+
+        // Mise à jour de la caméra
+        function updateCamera() {
+            const player = gameState.player;
+            const canvas = document.getElementById('gameCanvas');
+            
+            // Suivre le joueur horizontalement
+            gameState.camera.x = player.x - canvas.width / 2;
+            
+            // Limiter le recul
+            if (gameState.camera.x < 0) {
+                gameState.camera.x = 0;
+            }
+        }
+
+        // Mise à jour de l'interface de jeu
+        function updateGameUI() {
+            document.getElementById('levelDisplay').textContent = gameState.currentLevel;
+            document.getElementById('scoreDisplay').textContent = gameState.score;
+            document.getElementById('livesDisplay').textContent = gameState.lives;
+            document.getElementById('distanceDisplay').textContent = `${Math.round(gameState.distance)}m`;
+        }
+
+        // Vérifier la victoire/défaite
+        function checkGameStatus() {
+            // La victoire est gérée lors de la collision avec la plateforme de fin
+            // La défaite est gérée lors de la perte de toutes les vies
+        }
+
+        // Perdre une vie
+        function loseLife() {
+            gameState.lives--;
+            saveProgress(); // Sauvegarder la progression après perte de vie
+            updateGameUI();
+            
+            if (gameState.lives <= 0) {
+                // Game over
+                showEndScreen(false);
+            } else {
+                // Réinitialiser la position du joueur
+                gameState.player.x = 100;
+                gameState.player.y = 300;
+                gameState.player.velocityX = 0;
+                gameState.player.velocityY = 0;
+                gameState.camera.x = 0;
+                
+                // Créer des particules
+                createParticles(100, 300, 20, '#ff3860');
+            }
+        }
+
+        // Gagner le niveau
+        function winLevel() {
+            gameState.score += Math.round(gameState.distance * 10);
+            showEndScreen(true);
+        }
+
+        // Afficher l'écran de fin
+        function showEndScreen(isWin) {
+            const resultIcon = document.getElementById('resultIcon');
+            const resultText = document.getElementById('resultText');
+            const nextLevelButton = document.getElementById('nextLevelButton');
+            
+            if (isWin) {
+                resultIcon.innerHTML = '<i class="fas fa-trophy text-neonGreen"></i>';
+                resultText.textContent = 'NIVEAU TERMINÉ!';
+                resultText.className = 'text-4xl neon-text mb-8 text-neonGreen';
+                nextLevelButton.classList.remove('hidden');
+            } else {
+                resultIcon.innerHTML = '<i class="fas fa-skull text-danger"></i>';
+                resultText.textContent = 'GAME OVER';
+                resultText.className = 'text-4xl neon-text mb-8 text-danger';
+                nextLevelButton.classList.add('hidden');
+            }
+            
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalDistance').textContent = `${Math.round(gameState.distance)}m`;
+            document.getElementById('finalLives').textContent = gameState.lives;
+            
+            showScreen('endScreen');
+        }
+
+        // Basculer la pause
+        function togglePause() {
+            gameState.isPaused = !gameState.isPaused;
+            document.getElementById('pauseScreen').classList.toggle('hidden', !gameState.isPaused);
+            
+            if (!gameState.isPaused) {
+                gameLoop();
+            }
+        }
+
+        // Réinitialiser le niveau
+        function resetLevel() {
+            startGame(gameState.currentLevel);
+        }
+
+        // Vérifier la collision entre deux objets
+        function checkCollision(obj1, obj2) {
+            // Pour la balle (cercle) et les plateformes (rectangles)
+            const distX = Math.abs(obj1.x - obj2.x - obj2.width / 2);
+            const distY = Math.abs(obj1.y - obj2.y - obj2.height / 2);
+            
+            if (distX > (obj2.width / 2 + obj1.radius)) return false;
+            if (distY > (obj2.height / 2 + obj1.radius)) return false;
+            
+            if (distX <= (obj2.width / 2)) return true;
+            if (distY <= (obj2.height / 2)) return true;
+            
+            const dx = distX - obj2.width / 2;
+            const dy = distY - obj2.height / 2;
+            return (dx * dx + dy * dy <= (obj1.radius * obj1.radius));
+        }
+
+        // Créer des particules
+        function createParticles(x, y, count, color) {
+            for (let i = 0; i < count; i++) {
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 5 + 2,
+                    speedX: (Math.random() - 0.5) * 10,
+                    speedY: (Math.random() - 0.5) * 10,
+                    color: color,
+                    life: 30
+                });
+            }
+        }
+        
+        // Activer l'effet de flash rouge
+        function activateFlashEffect() {
+            gameState.flashEffect.active = true;
+            gameState.flashEffect.intensity = 1;
+            gameState.flashEffect.duration = 20;
+            
+            // Ajouter une légère vibration à l'écran
+            const gameContainer = document.querySelector('.game-container');
+            gameContainer.style.transform = 'translate(2px, 1px)';
+            setTimeout(() => {
+                gameContainer.style.transform = 'translate(-1px, -2px)';
+                setTimeout(() => {
+                    gameContainer.style.transform = 'translate(1px, 2px)';
+                    setTimeout(() => {
+                        gameContainer.style.transform = 'translate(0, 0)';
+                    }, 50);
+                }, 50);
+            }, 50);
+        }
+        
+        // Mettre à jour les effets visuels
+        function updateVisualEffects() {
+            if (gameState.flashEffect.active) {
+                gameState.flashEffect.duration--;
+                gameState.flashEffect.intensity *= 0.9;
+                
+                if (gameState.flashEffect.duration <= 0) {
+                    gameState.flashEffect.active = false;
+                    gameState.flashEffect.intensity = 0;
+                }
+            }
+        }
+        
+        // Mettre à jour les décorations
+        function updateDecorations() {
+            const time = Date.now() / 1000;
+            for (const decoration of gameState.decorations) {
+                if (decoration.type === 'floating') {
+                    decoration.y = 100 + Math.sin(time * decoration.speed + decoration.offset) * 60;
+                }
+            }
+        }
+
+        // Créer des éléments de fond
+        function createBackgroundElements() {
+            const container = document.querySelector('.game-container');
+            for (let i = 0; i < 20; i++) {
+                const element = document.createElement('div');
+                element.className = 'background-element';
+                element.style.width = `${Math.random() * 100 + 50}px`;
+                element.style.height = element.style.width;
+                element.style.left = `${Math.random() * 100}%`;
+                element.style.top = `${Math.random() * 100}%`;
+                element.style.backgroundColor = i % 3 === 0 ? '#00f7ff' : i % 3 === 1 ? '#ff00c8' : '#00ff9d';
+                element.style.opacity = `${Math.random() * 0.1}`;
+                element.style.animation = `float ${Math.random() * 10 + 10}s infinite ease-in-out`;
+                element.style.animationDelay = `${Math.random() * 5}s`;
+                container.appendChild(element);
+            }
+        }
+
+        // Rendu du jeu
+        function render() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Effacer le canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Dessiner le fond
+            drawBackground(ctx, canvas);
+            
+            // Dessiner les décorations
+            drawDecorations(ctx);
+            
+            // Dessiner les plateformes
+            drawPlatforms(ctx);
+            
+            // Dessiner les pièges
+            drawTraps(ctx);
+            
+            // Dessiner le joueur
+            drawPlayer(ctx);
+            
+            // Dessiner les particules
+            drawParticles(ctx);
+            
+            // Dessiner les effets visuels
+            drawVisualEffects(ctx, canvas);
+        }
+
+        // Dessiner le fond
+        function drawBackground(ctx, canvas) {
+            // Dégradé de fond
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#0a0a1a');
+            gradient.addColorStop(1, '#1a1a2e');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Étoiles
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            for (let i = 0; i < 100; i++) {
+                const x = (i * 37) % canvas.width;
+                const y = (i * 57) % canvas.height;
+                const size = Math.random() * 2;
+                ctx.fillRect(x, y, size, size);
+            }
+        }
+
+        // Dessiner les plateformes
+        function drawPlatforms(ctx) {
+            for (const platform of gameState.platforms) {
+                const x = platform.x - gameState.camera.x;
+                const y = platform.y;
+                
+                // Ne pas dessiner si hors de l'écran
+                if (x + platform.width < 0 || x > ctx.canvas.width) continue;
+                
+                ctx.save();
+                
+                if (platform.type === 'static') {
+                    ctx.fillStyle = '#1a1a2e';
+                    ctx.strokeStyle = '#00f7ff';
+                    ctx.shadowColor = '#00f7ff';
+                    ctx.shadowBlur = 10;
+                } else if (platform.type === 'moving') {
+                    ctx.fillStyle = '#1a1a2e';
+                    ctx.strokeStyle = '#00f7ff';
+                    ctx.shadowColor = '#00f7ff';
+                    ctx.shadowBlur = 15;
+                } else if (platform.type === 'danger') {
+                    ctx.fillStyle = '#ff3860';
+                    ctx.strokeStyle = '#ff1744';
+                    ctx.shadowColor = '#ff1744';
+                    ctx.shadowBlur = 15;
+                } else if (platform.type === 'finish') {
+                    ctx.fillStyle = '#00d1b2';
+                    ctx.strokeStyle = '#00ff9d';
+                    ctx.shadowColor = '#00ff9d';
+                    ctx.shadowBlur = 20;
+                }
+                
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(x, y, platform.width, platform.height, 8);
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+
+        // Dessiner les pièges
+        function drawTraps(ctx) {
+            for (const trap of gameState.traps) {
+                const x = trap.x - gameState.camera.x;
+                const y = trap.y;
+                
+                // Ne pas dessiner si hors de l'écran
+                if (x + trap.width < 0 || x > ctx.canvas.width) continue;
+                
+                ctx.save();
+                ctx.fillStyle = '#ff3860';
+                ctx.strokeStyle = '#ff1744';
+                ctx.shadowColor = '#ff1744';
+                ctx.shadowBlur = 10;
+                ctx.lineWidth = 2;
+                
+                // Dessiner des pointes acérées rouges
+                ctx.beginPath();
+                ctx.moveTo(x, y + trap.height);
+                ctx.lineTo(x + trap.width * 0.2, y);
+                ctx.lineTo(x + trap.width * 0.4, y + trap.height * 0.5);
+                ctx.lineTo(x + trap.width * 0.6, y);
+                ctx.lineTo(x + trap.width * 0.8, y + trap.height * 0.5);
+                ctx.lineTo(x + trap.width, y);
+                ctx.lineTo(x + trap.width, y + trap.height);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+        
+        // Dessiner les décorations
+        function drawDecorations(ctx) {
+            for (const decoration of gameState.decorations) {
+                const x = decoration.x - gameState.camera.x;
+                const y = decoration.y;
+                
+                // Ne pas dessiner si hors de l'écran
+                if (x + decoration.size < 0 || x > ctx.canvas.width) continue;
+                
+                ctx.save();
+                
+                if (decoration.type === 'floating') {
+                    // Créer un effet néon
+                    ctx.shadowColor = '#00f7ff';
+                    ctx.shadowBlur = 15;
+                    ctx.fillStyle = 'rgba(0, 247, 255, 0.3)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, decoration.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            }
+        }
+        
+        // Dessiner les effets visuels
+        function drawVisualEffects(ctx, canvas) {
+            if (gameState.flashEffect.active && gameState.flashEffect.intensity > 0) {
+                ctx.save();
+                ctx.globalAlpha = gameState.flashEffect.intensity * 0.3;
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.restore();
+            }
+        }
+
+        // Dessiner le joueur
+        function drawPlayer(ctx) {
+            const player = gameState.player;
+            const x = player.x - gameState.camera.x;
+            const y = player.y;
+            
+            ctx.save();
+            
+            // Ombre
+            ctx.beginPath();
+            ctx.arc(x, y, player.radius + 5, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 247, 255, 0.3)';
+            ctx.fill();
+            
+            // Joueur
+            const gradient = ctx.createRadialGradient(x - 5, y - 5, 0, x, y, player.radius);
+            gradient.addColorStop(0, '#00f7ff');
+            gradient.addColorStop(1, '#00b4d8');
+            
+            ctx.beginPath();
+            ctx.arc(x, y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Bordure
+            ctx.strokeStyle = '#00f7ff';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#00f7ff';
+            ctx.shadowBlur = 15;
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        // Dessiner les particules
+        function drawParticles(ctx) {
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const p = gameState.particles[i];
+                
+                ctx.save();
+                ctx.globalAlpha = p.life / 30;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x - gameState.camera.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                
+                // Mise à jour
+                p.x += p.speedX;
+                p.y += p.speedY;
+                p.life--;
+                
+                // Supprimer si vie terminée
+                if (p.life <= 0) {
+                    gameState.particles.splice(i, 1);
+                }
+            }
+        }
+
+        // Ajouter la méthode roundRect au contexte canvas
+        CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+            if (width < 2 * radius) radius = width / 2;
+            if (height < 2 * radius) radius = height / 2;
+            
+            this.beginPath();
+            this.moveTo(x + radius, y);
+            this.arcTo(x + width, y, x + width, y + height, radius);
+            this.arcTo(x + width, y + height, x, y + height, radius);
+            this.arcTo(x, y + height, x, y, radius);
+            this.arcTo(x, y, x + width, y, radius);
+            this.closePath();
+            return this;
+        };
+    </script>
+</body>
+</html>
